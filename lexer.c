@@ -1,3 +1,11 @@
+// VERSIÓN 0.1
+// - Cambiada dos linea en analizar lineas que se podia hacer más chicas
+// - Cambiadas las lineas que requieren columna en agregar token
+// - Añadida una funcion que devuelve el nombre del token
+// - Además, cambié el orden de la impresión de los tokens
+// - La ultima cosa es que cambié la legibilidad de una pare para comas y corchetes jaja
+
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,7 +24,6 @@ static int es_registro(char *palabra) {            // Registros
     if (strcmp(palabra, "ebp") == 0) return 1;
     return 0;
 }
-// esto sigue asi con todas las combinaciones de las otras cosas aaaa mi cerebro = YA
 
 static int es_mnemonico(char *palabra) {            // Comprueba si la palabra es una instruccion
 
@@ -158,7 +165,6 @@ static int tipo_numero(char *palabra){
     if (n == 0) // Comprobar si es cadena vacoa 
         return 0; 
 
-// Numeros hexa terminen en h o 0x
 // Numeros hexadecimales: 0xFF o 0FFh
     if (n > 1 && ((palabra[0] == '0' && palabra[1] == 'x') ||
                 (palabra[n-1] == 'h' && isdigit((unsigned char)palabra[0])))){
@@ -222,13 +228,14 @@ static int tipo_numero(char *palabra){
     return 1;
 }
 
+
 // Funcion que indistantemente de lo que haya en el archivo lo pasara a minusculas
 static void minusculas(char *palabra){
-
     for (int i = 0; palabra[i] != '\0'; i++){
         palabra[i] = tolower((unsigned char)palabra[i]);
     }
 }
+
 
 // Clasificacion del tipo de token al que pertenece la palabra
 static TipoToken clasificar_palabra(char *palabra){
@@ -295,7 +302,7 @@ numeroLinea = 1
 // Funcion para guardar los tokens que ya fueron clasificados
 static int agregar_token(Token **tokens, int *total,
                          TipoToken tipo, char *palabra,
-                         size_t numeroLinea){
+                         size_t numeroLinea, size_t columna){
 
     // Reservamos espacio para un token nuevo
     Token *temp = realloc(*tokens, (*total+1)*sizeof(Token));
@@ -321,6 +328,7 @@ static int agregar_token(Token **tokens, int *total,
     (*tokens)[*total].tipo = tipo;
     (*tokens)[*total].lexema = lexema;
     (*tokens)[*total].numeroLinea = numeroLinea;
+    (*tokens)[*total].columna = columna;
 
     (*total)++;
 
@@ -361,7 +369,7 @@ static int analizar_linea(char *linea, size_t numeroLinea,
             continue;
         }
 
-        // Si encontramos un comentario dejamos de leer la linea
+        // Si encontramos un comentario se ignora el resto de la linea
         if (linea[i] == ';'){
             break;
         }
@@ -369,30 +377,23 @@ static int analizar_linea(char *linea, size_t numeroLinea,
         // Reconocimiento de simbolos
         TipoToken tipo = TOKEN_DESCONOCIDO;
 
-        if (linea[i] == ','){
-            tipo = TOKEN_COMA;
-        }
-        else if (linea[i] == '['){
-            tipo = TOKEN_CORCHETE_ABRE;
-        }
-        else if (linea[i] == ']'){
-            tipo = TOKEN_CORCHETE_CIERRA;
-        }
-        else if (linea[i] == '+' || linea[i] == '-' ||
-                 linea[i] == '*' || linea[i] == '/'){
-            tipo = TOKEN_OPERADOR;
-        }
+        // Esto fué solo por que tic de que me daba cosa como estaba acomodado jiji
+        if      (linea[i] == ',') tipo = TOKEN_COMA;
+        else if (linea[i] == '[') tipo = TOKEN_CORCHETE_ABRE;
+        else if (linea[i] == ']') tipo = TOKEN_CORCHETE_CIERRA;
+        else if (linea[i] == '+' || 
+                 linea[i] == '-' ||
+                 linea[i] == '*' ||
+                 linea[i] == '/') tipo = TOKEN_OPERADOR;
 
         // Si encontramos un simbolo lo guardamos
         if (tipo != TOKEN_DESCONOCIDO){
 
-            char simbolo[2];
-
-            simbolo[0] = linea[i];
-            simbolo[1] = '\0';
+            // Combinada esta linea por que es array
+            char simbolo[2] = {linea[i], '\0'};
 
             if (agregar_token(tokens, total, tipo,
-                              simbolo, numeroLinea) == 0){
+                              simbolo, numeroLinea, (size_t)(i + 1)) == 0){
                 return 0;
             }
 
@@ -400,10 +401,9 @@ static int analizar_linea(char *linea, size_t numeroLinea,
             continue;
         }
 
-        // Reconocimiento de palabras y numeros
+        // Reconocimiento de palabras y numeros (con ':' al final)
         if (isalnum((unsigned char)linea[i]) ||
             linea[i] == '_' || linea[i] == '.'){
-
             int inicio = i;
 
             // Avanzamos hasta encontrar el final de la palabra
@@ -414,30 +414,32 @@ static int analizar_linea(char *linea, size_t numeroLinea,
                 i++;
             }
 
+            // Si termina en ':' (como "inicio:"), se incluye
+            if (i<n && linea [i] == ':') {
+                i++;
+            }
+
+
             int longitud = i-inicio;
 
             // Reservamos memoria para la palabra encontrada
             char *palabra = malloc((longitud+1)*sizeof(char));
-
             if (palabra == NULL){
                 perror("Error al reservar memoria");
                 return 0;
             }
 
-            // Copiamos los caracteres de la palabra
-            for (int j = 0; j < longitud; j++){
-                palabra[j] = linea[inicio+j];
-            }
-
-            palabra[longitud] = '\0';
+            // Copiamos la palabra
+            memcpy(palabra, &linea[inicio], longitud);
+            palabra[longitud] = '\0';                   // Y agregamos un '\0'
 
             // Clasificamos la palabra
             tipo = clasificar_palabra(palabra);
 
             // Guardamos el token
             if (agregar_token(tokens, total, tipo,
-                              palabra, numeroLinea) == 0){
-
+                              palabra, numeroLinea, (size_t)(inicio+1)) == 0){
+                                                    // Agregada columna
                 free(palabra);
                 return 0;
             }
@@ -447,18 +449,19 @@ static int analizar_linea(char *linea, size_t numeroLinea,
         }
 
         // Si el caracter no pertenece a ninguna categoria
-        char desconocido[2];
-
-        desconocido[0] = linea[i];
-        desconocido[1] = '\0';
-
+        char desconocido[2] = { linea[i], '\0' };
         if (agregar_token(tokens, total, TOKEN_DESCONOCIDO,
-                          desconocido, numeroLinea) == 0){
+                          desconocido, numeroLinea, (size_t)(i+1)) == 0){
             return 0;
         }
 
         i++;
     }
+
+    // Una vez termina la linea, se emiten su token
+    if (agregar_token(tokens, total, TOKEN_FIN_LINEA,
+                          "\\n", numeroLinea, (size_t)(n+1)) == 0) {
+            return 0;
 
     return 1;
 }
@@ -487,12 +490,9 @@ Token *analizar_lineas(char **lineas, int n, int *total){
     for (int i = 0; i < n; i++){
 
         // Analizamos cada linea individualmente
-        if (analizar_linea(lineas[i], i+1,
-                           &tokens, total) == 0){
-
+        if (analizar_linea(lineas[i], i+1, &tokens, total) == 0){
             liberar_tokens(tokens, *total);
             *total = -1;
-
             return NULL;
         }
     }
@@ -500,15 +500,34 @@ Token *analizar_lineas(char **lineas, int n, int *total){
     return tokens;
 }
 
+
+// AQUI EMPIEZA LA NUEVA FUNCION
+static const char *nombre_token(TipoToken tipo) {
+    switch (tipo) {
+        case TOKEN_MNEMONICO:       return "MNEMONICO";
+        case TOKEN_REGISTRO:        return "REGISTRO";
+        case TOKEN_IDENTIFICADOR:   return "IDENTIFICADOR";
+        case TOKEN_NUMERO:          return "NUMERO";
+        case TOKEN_COMA:            return "COMA";
+        case TOKEN_CORCHETE_ABRE:   return "CORCHETE_ABRE";
+        case TOKEN_CORCHETE_CIERRA: return "CORCHETE_CIERRA";
+        case TOKEN_OPERADOR:        return "OPERADOR";
+        case TOKEN_DIRECTIVA:       return "DIRECTIVA";
+        case TOKEN_FIN_LINEA:       return "FIN_LINEA";
+        default:                    return "DESCONOCIDO";
+    }
+}
+
 // Imprimimos todos los tokens encontrados
 void imprimir_tokens(Token *tokens, int total){
 
     for (int i = 0; i < total; i++){
 
-        printf("Lexema: %s | Tipo: %d | Linea: %zu\n",
-               tokens[i].lexema,
-               tokens[i].tipo,
-               tokens[i].numeroLinea);
+        printf("Linea: %2zu | Col %2zu | Tipo: %-15s | Lexema: %s\n",   // Los numeros reservan espacio 
+               tokens[i].numeroLinea,                                   // Asigna siempre 2 lugares
+               tokens[i].columna,                                       // V  El nombre más largo es de 15
+               nombre_token(tokens[i].tipo),                            //    caracteres, y "-" lo alinea a la izquierda
+               tokens[i].lexema);                                       // Esta no tiene chiste
     }
 
     printf("Total de tokens: %d\n", total);
