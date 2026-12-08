@@ -64,7 +64,7 @@ char **leer_archivo(const char *nombre_archivo, int *total_lineas) {
 }
 
 void liberar_lineas(char **lineas, int total_lineas) {
-	if (lineas == null) return;							// Si ya están liberadas no se hace nada
+	if (lineas == NULL) return;							// Si ya están liberadas no se hace nada
 
 	for (int i = 0; i < total_lineas; i++) {			// Se libera cada linea y el arreglo principal
 		free(lineas[i]);
