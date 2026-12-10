@@ -1,3 +1,8 @@
+// Comandos de github pq luego se me olvida
+// git add .
+// git commit -m ""
+// git push
+
 // Comandos para correr
 //		make
 // 		./ensamblador [archivo].asm

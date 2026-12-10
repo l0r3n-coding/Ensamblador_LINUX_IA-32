@@ -2,6 +2,15 @@
 Aquí se documentan todos los cambios realizados a los códigos :D
 
 ---
+# Versión 0.2 (9 Dic)
+## General:
+- Mejorado el main.c con herramienta de debug y separación de los módulos además de añadir el parser
+- Agregado el parser.c y parser.h que ya compilan
+- Agregado el Makefile que compila todo a la vez
+- Los códigos de clase se añadieron al repositorio
+- Limpiado el lexer de los comentarios de pruebas que utilizaban el formato anterior
+- Borré los requerimientos por que creo no se necesitan 
+
 # Versión 0.1 (4 Dic)
 ### Básicamente la primera versión antes de rediseñar el github
 ## General:
@@ -37,5 +46,3 @@ No quiero re escribir lo que puse, asi que ahi van mis comentarios del código
 - Además, cambié el orden de la impresión de los tokens
 - La ultima cosa es que cambié la legibilidad de una pare para comas y corchetes jaja
 ---
-# Versión x.x
-Placeholder (Se acostumbra a poner la versión más actual hasta arriba)
