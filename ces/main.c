@@ -11,6 +11,7 @@
 #define DEBUG_SWITCH 0
 
 #include <stdio.h>
+#include <string.h>			// PAra el nombre
 
 #include "archivador.h"		// MÓDULOS DE TERCERA ETAPA
 #include "lexer.h"
@@ -23,13 +24,29 @@ int main(int argc, char *argv[])
 	bool DEBUG = DEBUG_SWITCH;	// ¿Mostrar mensajes de debug? (Cambiar al inicio del codigo)
 	////////////////////////////////////////////
 
-	if (argc<2){
-		printf("Error, faltan argumentos.\nUso: %s <archivo.asm>\n", argv[0]);
+//////////////////////////////////////////////////////////////////////////
+//		Paso 0. Verificar los argumentos al correr
+//
+	if (argc != 2){			// V Casos si faltan o hay demasiados argumentos
+		if (argc < 2) perror("Error: Faltan argumentos.");
+		if (argc >2) perror("Error: Introduce únicamente un archivo .asm.\n");
+
+		printf("Uso: %s <archivo.asm>\n", argv[0]);
 		/* Explicación intuitiva de como utilizar bien el programa mostrando lo que
 			el usuario escribió y lo que le falta :3 */
 		return -1; 
 	}
+	size_t len = strlen(argv[1]);	// Tamaño del nombre del archivo
+	// TOMANDO en cuenta que un archivo es, por lo menos, x.asm (5 caracteres)
+	if (len < 5 || (strcmp(argv[1]+len-4, ".asm") != 0 &&		// Si el final no es .asm
+					strcmp(argv[1]+len-4, ".ASM") != 0)) {
+		perror("Error: el archivo '%s' debe terminar en .asm\n", argv[1]);
+		return -1;
+	}
+//
+/////////////////////////////////////////////////////////////////////////
 
+	
 //////////////////////////////////////////////////////////////////////////
 //		Paso 1. Modulo de LECTURA del archivo
 //
