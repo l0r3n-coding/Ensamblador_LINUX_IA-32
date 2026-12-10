@@ -1,7 +1,11 @@
 
-(Re-escribir esto más bonito d favor cuando acabemos todo)
+# (Nuestro) Ensamblador IA-32 
+Nuestro ensamblador sigue un diseño tipo Pipeline donde cada etapa transforma los datos, etapa por etapa, cada vez más cercana al código máquina, sin que los módulos dependan de los otros. Para la explicación de este vamos a abstraer cada módulo y únicamente mostrar como se conectan entre sí y qué datos se intercambian entre sí.
 
-(Aqui va una explicación de como están conectados los módulos)
+
+
+
+
 
 ESTO ES LO QUE YA SE TIENE BIEN ESTRUCTURADO
 # Main:
