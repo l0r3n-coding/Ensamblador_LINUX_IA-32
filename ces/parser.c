@@ -106,8 +106,7 @@ static bool parsear_operando(const Token *tokens, size_t cantidad, size_t *pos, 
 
             if (esperaba_operando) {
                 // Turno de registro, número o identificador (sin ':')
-                if ((t->tipo != TOKEN_REGISTRO && t->tipo != TOKEN_NUMERO &&
-                     t->tipo != TOKEN_IDENTIFICADOR) || es_declaracion_etiqueta(t)) {
+                if ((t->tipo != TOKEN_REGISTRO && t->tipo != TOKEN_NUMERO)) {
                     printf("Error sintactico (Linea %zu, Col %zu): se esperaba registro o numero dentro de '[]', se encontro '%s'.\n",
                            t->numeroLinea, t->columna, t->lexema);
                     return false;
@@ -151,10 +150,6 @@ static bool parsear_operando(const Token *tokens, size_t cantidad, size_t *pos, 
     return false;
 }
 
-/* ----------------------------------------------------------------------------
- * 3. ANÁLISIS COMPLETO DE UNA LÍNEA DE TOKENS
- * ---------------------------------------------------------------------------- */
-
 //////// ANÁLISIS COMPLETO DE UNA LINEA/ESTRUCTURA ////////
 // Nuevamente, TRUE si la instrucción es válida
 //  Se le dan los tokens, la cantidad de tokens y la instrucción en sí
@@ -176,37 +171,36 @@ bool analizar_instruccion(const Token *tokens, size_t cantidad, Instruccion *ins
         return true;
     }
 
-    // Validar que no existan caracteres desconocidos en la línea antes de analizar
-    for (size_t i = 0; i < cantidad; i++) {
+    for (size_t i = 0; i < cantidad; i++) {                             // Validar caracteres desconocidos en la línea antes de analizar
         if (tokens[i].tipo == TOKEN_DESCONOCIDO) {
             printf("Error lexico/sintactico (Linea %zu, Col %zu): caracter no reconocido '%s'.\n",
                    tokens[i].numeroLinea, tokens[i].columna, tokens[i].lexema);
-            return false;
+            return false;                                               // Si las hay, la instrucción NO es válida
         }
     }
 
+
     size_t pos = 0;
 
-    // Paso 1: Revisar si la línea inicia con una etiqueta (ej. "INICIO:")
-    if (es_declaracion_etiqueta(&tokens[pos])) {
-        size_t len = strlen(tokens[pos].lexema) - 1; // Quitar el ':' final
-        if (len >= sizeof(instruccion->etiqueta)) {
-            len = sizeof(instruccion->etiqueta) - 1;
-        }
-        memcpy(instruccion->etiqueta, tokens[pos].lexema, len);
+    if (es_declaracion_etiqueta(&tokens[pos])) {            // 1: Revisamos si la línea inicia con una etiqueta (ej. "INICIO:")
+        size_t len = strlen(tokens[pos].lexema) - 1;        // Longitud sin el ':'
+            if (len >= sizeof(instruccion->etiqueta)) {     // Si alguien escribe una instrucción más larga que el espacio asignado
+                len = sizeof(instruccion->etiqueta) - 1;    // Se corta a su máxima capacidad
+            }
+        memcpy(instruccion->etiqueta, tokens[pos].lexema, len);     // [NOTA 1*]
         instruccion->etiqueta[len] = '\0';
-        instruccion->tieneEtiqueta = true;
+
+        instruccion->tieneEtiqueta = true;                  // Es válido
         pos++;
 
-        // Si la línea solo contenía la etiqueta (ej. "FIN:"), es válida y termina aquí
-        if (pos == cantidad) {
+        if (pos == cantidad) {                              // Si la línea solo contenía la etiqueta (ej. "FIN:"), es válida y termina aquí
             instruccion->esVacia = true;
             return true;
         }
     }
 
-    // Paso 2: Verificar si es una directiva (ej. "BITS 32", "section .text")
-    if (tokens[pos].tipo == TOKEN_DIRECTIVA) {
+
+    if (tokens[pos].tipo == TOKEN_DIRECTIVA) {              // 2: Verificar si es una directiva (ej. "BITS 32", "section .text")
         instruccion->esDirectiva = true;
         copiar_mayusculas(instruccion->mnemonico, sizeof(instruccion->mnemonico), tokens[pos].lexema);
         pos++;
@@ -330,3 +324,14 @@ void imprimir_instruccion(const Instruccion *inst) {
     }
     printf("\n");
 }
+
+
+/*  BIENVENIDO DE VUELTA A LAS NOTAS
+    1. memcpy(destino, origen, bytes) copia cadenas (como strcpy) pero unicamente la longitud que le digas.
+        Esto ya que se espera evitar el ':' del final, por lo tanto:
+        origen:     I   N   I   C   I   O   :   \0      strcpy copiaria hasta el ':' por que para cuando encuentra \0
+                    0   1   2   3   4   5   6   7
+                    |______len = 6______|               sin embargo, se utilizó strlen-1 para evitar el ':'
+
+        destino:    I   N   I   C   I   O   \0          se copia en la instrucción, y se pone un \0 al final
+*/
