@@ -8,7 +8,7 @@
 // 		./ensamblador [archivo].asm
 
 // 1 para true, 0 para false | Mostrar la impresión cada vez
-#define DEBUG_SWITCH 0
+#define DEBUG_SWITCH 1
 
 #include <stdio.h>
 #include <string.h>			// PAra el nombre
@@ -17,6 +17,8 @@
 #include "lexer.h"
 
 #include "parser.h"			// MÓDULOS DE LA CUARTA ETAPA
+
+#include "encoder.h"		// MÓDULOS DE LA QUINTA ETAPA
 
 int main(int argc, char *argv[])
 {
@@ -40,13 +42,13 @@ int main(int argc, char *argv[])
 	// TOMANDO en cuenta que un archivo es, por lo menos, x.asm (5 caracteres)
 	if (len < 5 || (strcmp(argv[1]+len-4, ".asm") != 0 &&		// Si el final no es .asm
 					strcmp(argv[1]+len-4, ".ASM") != 0)) {
-		perror("Error: el archivo '%s' debe terminar en .asm\n", argv[1]);
+		printf("Error: el archivo '%s' debe terminar en .asm\n", argv[1]);
 		return -1;
 	}
 //
 /////////////////////////////////////////////////////////////////////////
 
-	
+
 //////////////////////////////////////////////////////////////////////////
 //		Paso 1. Modulo de LECTURA del archivo
 //
@@ -77,11 +79,12 @@ int main(int argc, char *argv[])
 
 
 /////////////////////////////////////////////////////////////////////////
-// 		Paso 3: Análisis sintáctico
+// 		Paso 3 y 4: Análisis sintáctico y CODIFICACIÓN
 //
     if(DEBUG) printf("\n.-.-.- ANALISIS SINTACTICO -.-.-.\n");
     int inicio_linea = 0;
     bool codigo_valido = true;		// Asumimos que el código es válido hasta encontrar un error
+    uint32_t direccion_actual = 0;	// COntador de localidad (ENCODER)
 
     for (int i = 0; i < total_tokens; i++) {
         if (tokens[i].tipo == TOKEN_FIN_LINEA) {
@@ -93,6 +96,16 @@ int main(int argc, char *argv[])
                 codigo_valido = false;
             } else {
             	if(DEBUG) imprimir_instruccion(&inst);			// Solo en debug se imprimen
+
+            	CodigoMaquina codigo;
+				if (!codificar_instruccion(&inst, &codigo)) {
+					codigo_valido = false;
+				} else if (codigo.longitud > 0) {
+					if(DEBUG) printf("   [Dir: 0x%04X] Codigo maquina: ", direccion_actual);	// D
+					
+					imprimir_codigo_hexadecimal(&codigo);
+					direccion_actual += (uint32_t)codigo.longitud;
+				}
             }
 
             inicio_linea = i + 1;
