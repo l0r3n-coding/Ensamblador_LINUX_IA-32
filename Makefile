@@ -1,6 +1,6 @@
 CC		= gcc
 CFLAGS 	= -Wall -Wextra -Iheaders
-SRC 	= ces/main.c ces/archivador.c ces/lexer.c ces/parser.c ces/encoder.c
+SRC 	= ces/main.c ces/archivador.c ces/lexer.c ces/parser.c ces/encoder.c ces/simbolos.c ces/backpatching.c
 OBJ 	= $(SRC:.c=.o)
 TARGET 	= ensamblador
 

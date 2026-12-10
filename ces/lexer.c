@@ -63,28 +63,12 @@ static const char *directivas[] = {
 };
 
 // Aqui las funciones que buscan si son palabras conocidas
-static int es_registro(const char *palabra) {
-    for (int i = 0; registros[i] != NULL ; i++) {   // Aquí la razón de que NULL esté en los arreglos
-        if (strcmp(palabra, registros[i]) == 0) return 1;   // Si se encuentra, regresa 1
-    }
-    return 0;                                               // Si no, es 0
-}
-
-static int es_mnemonico(const char *palabra) {
-    for (int i = 0; mnemonicos[i] != NULL ; i++) {
-        if (strcmp(palabra, mnemonicos[i]) == 0) return 1;
+static int en_lista(const char *palabra, const char *lista[]) {
+    for (int i = 0; lista[i] != NULL; i++) {
+        if (strcmp(palabra, lista[i]) == 0) return 1;
     }
     return 0;
 }
-
-static int es_directiva(const char *palabra) {
-    for (int i = 0; directivas[i] != NULL ; i++) {
-        if (strcmp(palabra, directivas[i]) == 0) return 1;
-    }
-    return 0;
-}
-
-
 
 // Decidir el tipo de numero (decimal, hexadecimal o binario)
 /*  Evalua:
@@ -184,10 +168,10 @@ static TipoToken clasificar_palabra(char *palabra){
     // suponemos que es un identificador (una etiqueta, variable, etc.)
     TipoToken tipo = TOKEN_IDENTIFICADOR;
 
-    if      (es_registro(copia))    tipo = TOKEN_REGISTRO;
-    else if (es_mnemonico(copia))   tipo = TOKEN_MNEMONICO;
-    else if (es_directiva(copia))   tipo = TOKEN_DIRECTIVA;
-    else if (tipo_numero(copia))    tipo = TOKEN_NUMERO;
+    if      (en_lista(copia, registros))    tipo = TOKEN_REGISTRO;
+    else if (en_lista(copia, mnemonicos))   tipo = TOKEN_MNEMONICO;
+    else if (en_lista(copia, directivas))   tipo = TOKEN_DIRECTIVA;
+    else if (tipo_numero(copia))            tipo = TOKEN_NUMERO;
 
     free(copia);                         // Ya no necesitamos la copia
 

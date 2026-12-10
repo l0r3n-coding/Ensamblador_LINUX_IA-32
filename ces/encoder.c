@@ -1099,6 +1099,15 @@ bool codificar_instruccion(const Instruccion *inst, CodigoMaquina *codigo) {
             op0->tipo == OPERANDO_REGISTRO) {
             bytes_generados = codificar_push_pop(inst->mnemonico, op0->valor, codigo->bytes);
         }
+        else if (op0->tipo == OPERANDO_ETIQUETA) {
+            size_t offset = 0;
+            bytes_generados = codificar_salto(inst->mnemonico, codigo->bytes, &offset);
+            if (bytes_generados > 0) {
+                codigo->requiereParchado = true;
+                codigo->offsetDesplazamiento = offset;
+                snprintf(codigo->etiquetaDestino, sizeof(codigo->etiquetaDestino), "%s", op0->valor);
+            }
+        }
     }
     // 3. Instrucciones de 2 operandos (Destino = operandos[0], Fuente = operandos[1])
     else if (inst->cantidadOperandos == 2) {
@@ -1139,6 +1148,32 @@ bool codificar_instruccion(const Instruccion *inst, CodigoMaquina *codigo) {
 
     codigo->longitud = (size_t)bytes_generados;
     return true;
+}
+
+/* Codifica JMP rel32 (5 bytes) y saltos condicionales Jcc rel32 (6 bytes)
+ * dejando el campo de desplazamiento en 0x00 0x00 0x00 0x00 para backpatching. */
+int codificar_salto(const char *mnemonico, uint8_t *bytes, size_t *offset_disp) {
+    if (strcmp(mnemonico, "JMP") == 0) {
+        bytes[0] = 0xE9;
+        escribir_little_endian(0, bytes + 1);
+        *offset_disp = 1;
+        return 5;
+    }
+
+    uint8_t opcode_cc = 0;
+    if      (strcmp(mnemonico, "JE")  == 0 || strcmp(mnemonico, "JZ")  == 0) opcode_cc = 0x84;
+    else if (strcmp(mnemonico, "JNE") == 0 || strcmp(mnemonico, "JNZ") == 0) opcode_cc = 0x85;
+    else if (strcmp(mnemonico, "JL")  == 0)                                  opcode_cc = 0x8C;
+    else if (strcmp(mnemonico, "JGE") == 0)                                  opcode_cc = 0x8D;
+    else if (strcmp(mnemonico, "JLE") == 0)                                  opcode_cc = 0x8E;
+    else if (strcmp(mnemonico, "JG")  == 0)                                  opcode_cc = 0x8F;
+    else return -1;
+
+    bytes[0] = 0x0F;
+    bytes[1] = opcode_cc;
+    escribir_little_endian(0, bytes + 2);
+    *offset_disp = 2;
+    return 6;
 }
 
 void imprimir_codigo_hexadecimal(const CodigoMaquina *codigo) {

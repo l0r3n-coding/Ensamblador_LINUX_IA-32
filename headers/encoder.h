@@ -98,11 +98,15 @@ int codificar_mov_mem_reg_auto(const char *expresion,
                               const char *fuente,
                               uint8_t *bytes);
 
-// Estructura de salida por instrucción (Etapa 4)
 typedef struct {
     uint8_t bytes[16];
     size_t longitud;
+    bool requiereParchado;          // true cuando el operando es una etiqueta
+    size_t offsetDesplazamiento;    // 1 para JMP (E9 + disp32), 2 para Jcc (0F 8x + disp32)
+    char etiquetaDestino[64];
 } CodigoMaquina;
+
+int codificar_salto(const char *mnemonico, uint8_t *bytes, size_t *offset_disp);
 
 // Función puente: recibe una Instruccion del parser y la traduce a bytes
 bool codificar_instruccion(const Instruccion *inst, CodigoMaquina *codigo);

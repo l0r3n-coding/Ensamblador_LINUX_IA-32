@@ -2,6 +2,14 @@
 Aquí se documentan todos los cambios realizados a los códigos :D
 
 ---
+# Versión 1.0 (10 Dic)
+## General:
+DEMASIADOS cambios. involucrando:
+- YA COMPILA AHSASJJJDKFKKFKNDNMXKKCLSL
+- **main.c:** la conexión a absolutamente todo, además de unos cuantos cambios a como abrir archivos. Además, se metió un salto para no limpiar todo varias veces con una variable de ESTADO. Básicamente el return 0/-1 que solo cambia depende de si fué exitoso o no. Entonces, se vuelve `return estado;`
+- **lexer.c:** las 3 funciones (es_registro/mnemonico/directiva) hacian lo mismo, por lo que se cambió a una sola `en_lista`
+- `encoder.c/h`, `simbolos.c/h`, `backpatching.c/h` añadidos
+- Cambiado el makefile, por supuesto
 # Versión 0.2 (9 Dic)
 ## General:
 - Mejorado el main.c con herramienta de debug y separación de los módulos además de añadir el parser

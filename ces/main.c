@@ -7,18 +7,26 @@
 //		make
 // 		./ensamblador [archivo].asm
 
-// 1 para true, 0 para false | Mostrar la impresión cada vez
-#define DEBUG_SWITCH 1
+// Comando en terminal para abrir el archivo generado
+//		hexdump -C salida.bin
+//		objdump -D -b binary -m i386 -M intel salida.bin      UTILIDAD DE GNU
+
+// 1 para true, 0 para false | Mostrar la impresión de debug en cada etapa
+#define DEBUG_SWITCH 0
 
 #include <stdio.h>
-#include <string.h>			// PAra el nombre
+#include <string.h>			// Para strlen y strcmp
+#include <stdbool.h>
 
-#include "archivador.h"		// MÓDULOS DE TERCERA ETAPA
-#include "lexer.h"
+// MÓDULOS
+#include "archivador.h"		// TERCERA ETAPA 	(Lectura)
+#include "lexer.h"			//					(Léxico)
 
-#include "parser.h"			// MÓDULOS DE LA CUARTA ETAPA
+#include "parser.h"			// CUARTA ETAPA		(Sintático)
+#include "encoder.h"		// 					(Codificador)
 
-#include "encoder.h"		// MÓDULOS DE LA QUINTA ETAPA
+#include "simbolos.h"		// QUINTA ETAPA		(Tabla de símbolos)
+#include "backpatching.h"	//					(Referencias y parchado)
 
 int main(int argc, char *argv[])
 {
@@ -30,10 +38,8 @@ int main(int argc, char *argv[])
 //		Paso 0. Verificar los argumentos al correr
 //
 	if (argc != 2){			// V Casos si faltan o hay demasiados argumentos
-		if (argc < 2) perror("Error: Faltan argumentos.");
-		if (argc >2) perror("Error: Introduce únicamente un archivo .asm.\n");
-
-		printf("Uso: %s <archivo.asm>\n", argv[0]);
+		printf("ERROR: Indica exactamente un archico '.asm'\n\n"
+				"Uso: %s <archivo.asm>\n", argv[0]);
 		/* Explicación intuitiva de como utilizar bien el programa mostrando lo que
 			el usuario escribió y lo que le falta :3 */
 		return -1; 
@@ -81,7 +87,16 @@ int main(int argc, char *argv[])
 /////////////////////////////////////////////////////////////////////////
 // 		Paso 3 y 4: Análisis sintáctico y CODIFICACIÓN
 //
+	TablaSimbolos tabla;					// Guarda etiquetas y sus direcciones reales
+	ListaReferencias referencias;			// Guarda saltos pendientes hacia adelante
+	BufferCodigo programa;					// Búfer dinámico con todos los bytes del programa
+
+	inicializar_tabla(&tabla);
+	inicializar_referencias(&referencias);
+	inicializar_buffer(&programa);
+
     if(DEBUG) printf("\n.-.-.- ANALISIS SINTACTICO -.-.-.\n");
+
     int inicio_linea = 0;
     bool codigo_valido = true;		// Asumimos que el código es válido hasta encontrar un error
     uint32_t direccion_actual = 0;	// COntador de localidad (ENCODER)
@@ -91,41 +106,112 @@ int main(int argc, char *argv[])
             size_t cant_tokens_linea = (size_t)(i - inicio_linea);
             Instruccion inst;
 
+            //////// 3. SINTATICO ///////////
             // Si analizar_instrucción devuelve falso, ya imprimió el error y solo marcamos el archivo como no válido
             if (!analizar_instruccion(&tokens[inicio_linea], cant_tokens_linea, &inst)) {	// bool
                 codigo_valido = false;
             } else {
             	if(DEBUG) imprimir_instruccion(&inst);			// Solo en debug se imprimen
 
+            	// Si la línea declara una etiqueta (ej. "INICIO:"), la guardamos con la dirección actual
+				if (inst.tieneEtiqueta) {
+					if (!registrar_simbolo(&tabla, inst.etiqueta, direccion_actual, inst.numeroLinea)) {
+						codigo_valido = false;		// Fallará si la etiqueta ya estaba definida (duplicada)
+					}
+				}
+
+				///////// 4. CODIFICACIÓN ////////////
+				// Traducción de la instrucción a bytes
             	CodigoMaquina codigo;
 				if (!codificar_instruccion(&inst, &codigo)) {
 					codigo_valido = false;
 				} else if (codigo.longitud > 0) {
-					if(DEBUG) printf("   [Dir: 0x%04X] Codigo maquina: ", direccion_actual);	// D
-					
-					imprimir_codigo_hexadecimal(&codigo);
-					direccion_actual += (uint32_t)codigo.longitud;
-				}
-            }
+					uint32_t dir_inicio = direccion_actual;
 
-            inicio_linea = i + 1;
-        }
-    }
-    // Si hubo al menos un error sintáctico se libera la memoria y regresamos error
-    if(!codigo_valido) {
-    	perror("\nEnsamblado cancelado: Error sintáctico.\n");
-    	liberar_tokens(tokens, total_tokens);
-		liberar_lineas(lineas, total_lineas);
-		return -1;
-    }
+					// Guardamos los bytes generados en el búfer completo del programa
+					if (!agregar_bytes_buffer(&programa, codigo.bytes, codigo.longitud)) {
+						codigo_valido = false;
+					}
+					direccion_actual += (uint32_t)codigo.longitud;
+
+					// 4.2 Si es salto a etiqueta: calcular si ya existe (salto atrás) o anotar pendiente (salto adelante)
+					if (codigo.requiereParchado) {
+						Simbolo *dest = buscar_simbolo(&tabla, codigo.etiquetaDestino);
+
+						if (dest != NULL && dest->definida) {
+							// Salto hacia atrás: ya conocemos la dirección destino
+							dest->usada = true;
+							int32_t disp = (int32_t)dest->direccion - (int32_t)direccion_actual;
+							escribir_little_endian((uint32_t)disp,
+												   &programa.bytes[dir_inicio + codigo.offsetDesplazamiento]);
+						} else {
+							// Salto hacia adelante: dejamos 0x00 y registramos para Fase 2 (Backpatching)
+							ReferenciaPendiente ref;
+							snprintf(ref.nombreEtiqueta, sizeof(ref.nombreEtiqueta), "%s", codigo.etiquetaDestino);
+							ref.posicionDesplazamiento = dir_inicio + (uint32_t)codigo.offsetDesplazamiento;
+							ref.direccionSiguienteInstruccion = direccion_actual;
+							ref.tamanoDesplazamiento = 4;		// rel32 = 4 bytes
+							ref.numeroLinea = inst.numeroLinea;
+							ref.resuelta = false;
+
+							if (!agregar_referencia(&referencias, ref)) {
+								codigo_valido = false;
+							}
+						}
+					}
+
+					if (DEBUG) {
+						printf("   [Dir: 0x%04X] Codigo preliminar: ", dir_inicio);
+						imprimir_codigo_hexadecimal(&codigo);
+					}
+				}
+			}
+
+			inicio_linea = i + 1;
+		}
+	}
+
+	int estado = 0;	// PARA AHORRAR LINEAS Y LIMPIAR TODO AL FINAL
+
+	// Si hubo errores léxicos, sintácticos, de codificación o etiquetas duplicadas, abortamos aquí
+	if (!codigo_valido) {
+		perror("\nEnsamblado cancelado: se encontraron errores en el codigo fuente.\n");
+		estado = -1;
+		goto limpiar;
+	}
 //
 /////////////////////////////////////////////////////////////////////////
 
-    /// AQUÍ VA EL CODIFICADOR Y BACKPATCHER
+/////////////////////////////////////////////////////////////////////////
+// 		Paso 5. Resolución de referencias (BACKPATCHING) y salida final
+//
+	if (DEBUG) imprimir_referencias(&referencias);		// Muestra los saltos pendientes antes de parchar
 
-	// Liberamos lo utilizado (Puede ser entre modulos o al final, se debe de ver después)
-    liberar_tokens(tokens, total_tokens);
-    liberar_lineas(lineas, total_lineas);
+	ErrorEnsamblado error;
+	if (!resolver_referencias(&programa, &tabla, &referencias, &error)) {
+		perror("\nEnsamblado cancelado: error al resolver etiquetas.\n");
+		estado = -1;
+		goto limpiar;
+	}
 
-	return 0;
+	if (DEBUG) imprimir_tabla_simbolos(&tabla);			// Muestra direcciones finales y qué etiquetas se usaron
+	verificar_etiquetas_sin_usar(&tabla);				// Emite advertencias si declaraste una etiqueta sin saltar a ella
+
+	imprimir_buffer_hex(&programa);						// Imprime el código máquina final ya parchado
+	if (guardar_binario("salida.bin", &programa)) {
+		printf("\nArchivo binario generado exitosamente: salida.bin\n");
+	}
+//
+/////////////////////////////////////////////////////////////////////////
+
+
+	// Liberamos toda la memoria dinámica utilizada en todas las etapas
+	limpiar:								// Jeje ensamblador
+		liberar_referencias(&referencias);
+		liberar_tabla(&tabla);
+		liberar_buffer(&programa);
+		liberar_tokens(tokens, total_tokens);
+		liberar_lineas(lineas, total_lineas);
+
+	return estado;		// VARIABLE USADA ANTERIORMENTE, 0 si es exitoso, -1 si hubo error
 }
