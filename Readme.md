@@ -1,4 +1,3 @@
-<img width="2172" height="724" alt="image" src="https://github.com/user-attachments/assets/aa61a129-cfd5-46a7-b2d6-c44bf638e08a" />
 # (Nuestro) Ensamblador IA-32 
 ## Arquitectura general:
 Nuestro ensamblador sigue un diseño tipo Pipeline donde cada etapa transforma los datos, etapa por etapa, cada vez más cercana al código máquina, sin que los módulos dependan de los otros. Para la explicación de este vamos a abstraer cada módulo y únicamente mostrar como se conectan entre sí y qué datos se intercambian entre sí.
